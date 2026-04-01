@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Email Shield AI</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f8f8f7;--surface:#ffffff;--surface2:#f1f0eb;
+    --border:#e0dfd8;--text:#1a1a18;--muted:#6b6b65;--hint:#9b9b94;
+    --blue:#185fa5;--blue-bg:#e6f1fb;--green:#3b6d11;--green-bg:#eaf3de;
+    --red:#a32d2d;--red-bg:#fcebeb;--amber:#854f0b;--amber-bg:#faeeda;
+    --radius:10px;--radius-sm:7px;
+  }
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+  
+  /* Layout */
+  .app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+  
+  /* Sidebar */
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:20px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+  .logo{font-size:16px;font-weight:600;color:var(--text);padding:4px 10px 20px;display:flex;align-items:center;gap:8px}
+  .logo-icon{width:28px;height:28px;background:var(--text);border-radius:7px;display:flex;align-items:center;justify-content:center}
+  .logo-icon svg{fill:white}
+  .nav-label{font-size:11px;font-weight:500;color:var(--hint);letter-spacing:.06em;text-transform:uppercase;padding:12px 10px 4px}
+  .nav-item{padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:9px;font-size:13px;transition:background .15s}
+  .nav-item:hover{background:var(--surface2);color:var(--text)}
+  .nav-item.active{background:var(--surface2);color:var(--text);font-weight:500}
+  .nav-badge{font-size:11px;padding:2px 7px;border-radius:10px;margin-left:auto;font-weight:500}
+  .badge-red{background:var(--red-bg);color:var(--red)}
+  .badge-amber{background:var(--amber-bg);color:var(--amber)}
+  .badge-blue{background:var(--blue-bg);color:var(--blue)}
+  .stat-box{margin-top:auto;background:var(--surface2);border-radius:var(--radius);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .stat-row{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+  .stat-label{color:var(--muted)}
+  .stat-val{font-weight:500;color:var(--text)}
+  .stat-val.red{color:var(--red)}
+  .stat-val.green{color:var(--green)}
+
+  /* Main */
+  .main{display:flex;flex-direction:column}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between}
+  .topbar-title{font-size:15px;font-weight:500}
+  .btn{padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit;transition:background .15s}
+  .btn:hover{background:var(--surface2)}
+  .btn-primary{background:var(--text);color:white;border-color:var(--text)}
+  .btn-primary:hover{opacity:.88}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed}
+
+  /* Paste view */
+  .paste-view{padding:32px 24px;max-width:720px}
+  .paste-view h2{font-size:20px;font-weight:500;margin-bottom:6px}
+  .paste-view p{color:var(--muted);margin-bottom:20px;line-height:1.6}
+  .samples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+  .sample-chip{padding:6px 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface);font-size:12px;cursor:pointer;color:var(--muted);transition:all .15s}
+  .sample-chip:hover{border-color:var(--text);color:var(--text)}
+  textarea{width:100%;min-height:220px;padding:14px;border:1px solid var(--border);border-radius:var(--radius);font-family:monospace;font-size:12px;background:var(--surface);color:var(--text);resize:vertical;outline:none;line-height:1.6}
+  textarea:focus{border-color:#888}
+  .paste-actions{display:flex;gap:10px;margin-top:12px;align-items:center}
+  .char-count{font-size:12px;color:var(--hint);margin-left:auto}
+
+  /* Analyzing state */
+  .analyzing{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;padding:4px 0}
+  .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--text);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* Inbox view */
+  .inbox-view{display:grid;grid-template-columns:320px 1fr;flex:1;min-height:0;height:calc(100vh - 57px)}
+  .email-list{border-right:1px solid var(--border);overflow-y:auto}
+  .email-item{padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s}
+  .email-item:hover{background:var(--surface2)}
+  .email-item.selected{background:var(--blue-bg)}
+  .email-item-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+  .email-sender{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+  .email-time{font-size:11px;color:var(--hint);flex-shrink:0}
+  .email-subject{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+  .verdict-pill{font-size:11px;padding:2px 8px;border-radius:10px;display:inline-flex;align-items:center;gap:4px;font-weight:500}
+  .v-safe{background:var(--green-bg);color:var(--green)}
+  .v-suspicious{background:var(--amber-bg);color:var(--amber)}
+  .v-phishing{background:var(--red-bg);color:var(--red)}
+  .dot{width:6px;height:6px;border-radius:50%}
+  .dot-green{background:var(--green)}
+  .dot-amber{background:#ef9f27}
+  .dot-red{background:#e24b4a}
+  .empty-list{padding:40px 20px;text-align:center;color:var(--hint);font-size:13px;line-height:1.8}
+
+  /* Detail panel */
+  .detail-panel{display:flex;flex-direction:column;overflow:hidden}
+  .detail-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .detail-sender{font-weight:500;font-size:14px}
+  .detail-subject{font-size:13px;color:var(--muted);margin-top:2px}
+  .detail-body{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+  .ai-card{background:var(--surface2);border-radius:var(--radius);padding:12px 14px}
+  .ai-card-label{font-size:11px;font-weight:500;color:var(--hint);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+  .ai-card-text{font-size:13px;color:var(--muted);line-height:1.6}
+  .confidence-bar{height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+  .confidence-fill{height:100%;border-radius:2px;transition:width .6s}
+  .threat-item{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--muted);padding:4px 0;line-height:1.5}
+  .verdict-banner{border-radius:var(--radius);padding:12px 14px;font-size:13px;line-height:1.5}
+  .banner-safe{background:var(--green-bg);color:var(--green)}
+  .banner-suspicious{background:var(--amber-bg);color:var(--amber)}
+  .banner-phishing{background:var(--red-bg);color:var(--red)}
+
+  /* Chat */
+  .chat-section{border-top:1px solid var(--border)}
+  .chat-header{padding:10px 16px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--border)}
+  .chat-messages{padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-height:80px;max-height:160px;overflow-y:auto}
+  .chat-msg{font-size:12px;line-height:1.5;padding:8px 10px;border-radius:var(--radius-sm);max-width:88%}
+  .msg-ai{background:var(--surface2);color:var(--muted);align-self:flex-start}
+  .msg-user{background:var(--text);color:white;align-self:flex-end}
+  .chat-input-row{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--border)}
+  .chat-input-row input{flex:1;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;outline:none;background:var(--surface);color:var(--text);font-family:inherit}
+  .chat-input-row input:focus{border-color:#888}
+  .chat-input-row button{padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;cursor:pointer;font-family:inherit}
+  .chat-input-row button:hover{background:var(--surface2)}
+
+  .no-selection{display:flex;align-items:center;justify-content:center;flex:1;color:var(--hint);font-size:13px;flex-direction:column;gap:8px}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L1 4v4c0 4 3 6.5 7 7.5C15 14.5 15 12 15 8V4L8 1z"/></svg>
+      </div>
+      Email Shield
+    </div>
+
+    <div class="nav-label">Views</div>
+    <div class="nav-item active" onclick="showView('paste')" id="nav-paste">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 6h6M5 9h4"/></svg>
+      Analyze email
+    </div>
+    <div class="nav-item" onclick="showView('inbox')" id="nav-inbox">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="3" width="14" height="10" rx="2"/><path d="M1 5l7 5 7-5"/></svg>
+      Inbox <span class="nav-badge badge-blue" id="badge-total">0</span>
+    </div>
+    <div class="nav-item" onclick="filterView('phishing')" id="nav-phishing">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 2L2 5v4c0 3.5 2.5 5.5 6 6.5C14 14.5 14 12 14 9V5L8 2z"/><path d="M8 6v3M8 11v.5"/></svg>
+      Phishing <span class="nav-badge badge-red" id="badge-phishing">0</span>
+    </div>
+    <div class="nav-item" onclick="filterView('suspicious')" id="nav-suspicious">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11v.5"/></svg>
+      Suspicious <span class="nav-badge badge-amber" id="badge-suspicious">0</span>
+    </div>
+
+    <div class="stat-box">
+      <div style="font-size:11px;font-weight:500;color:var(--hint);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Session stats</div>
+      <div class="stat-row"><span class="stat-label">Total analyzed</span><span class="stat-val" id="stat-total">0</span></div>
+      <div class="stat-row"><span class="stat-label">Threats blocked</span><span class="stat-val red" id="stat-threats">0</span></div>
+      <div class="stat-row"><span class="stat-label">Safe emails</span><span class="stat-val green" id="stat-safe">0</span></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- Paste View -->
+    <div id="view-paste">
+      <div class="topbar">
+        <span class="topbar-title">Analyze an email</span>
+      </div>
+      <div class="paste-view">
+        <h2>Paste any email to analyze</h2>
+        <p>Copy the full email content — including headers, subject, and body — and paste it below. The AI will detect phishing, summarize the email, and suggest a reply.</p>
+
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Try a sample:</div>
+        <div class="samples">
+          <div class="sample-chip" onclick="loadSample('phishing')">Phishing — fake PayPal</div>
+          <div class="sample-chip" onclick="loadSample('suspicious')">Suspicious newsletter</div>
+          <div class="sample-chip" onclick="loadSample('safe')">Safe work email</div>
+          <div class="sample-chip" onclick="loadSample('github')">GitHub notification</div>
+        </div>
+
+        <textarea id="email-input" placeholder="Paste full email here...&#10;&#10;From: someone@example.com&#10;Subject: Important notice&#10;&#10;Dear user..."></textarea>
+        <div class="paste-actions">
+          <button class="btn btn-primary" onclick="analyzeEmail()" id="analyze-btn">Analyze email</button>
+          <button class="btn" onclick="clearInput()">Clear</button>
+          <span class="char-count" id="char-count">0 characters</span>
+        </div>
+        <div id="analyzing-state" style="display:none;margin-top:16px">
+          <div class="analyzing"><div class="spinner"></div> Analyzing with Llama 3.3...</div>
+        </div>
+        <div id="error-msg" style="display:none;margin-top:12px;color:var(--red);font-size:13px"></div>
+      </div>
+    </div>
+
+    <!-- Inbox View -->
+    <div id="view-inbox" style="display:none;flex:1">
+      <div class="topbar">
+        <span class="topbar-title" id="inbox-title">All emails</span>
+        <button class="btn" onclick="loadEmails()">Refresh</button>
+      </div>
+      <div class="inbox-view">
+        <div class="email-list" id="email-list">
+          <div class="empty-list">No emails yet.<br>Go to "Analyze email" to get started.</div>
+        </div>
+        <div class="detail-panel" id="detail-panel">
+          <div class="no-selection">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 8l10 7 10-7"/></svg>
+            Select an email to view details
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const WORKER_URL = (window.WORKER_URL || 'http://localhost:8787').replace(/\/$/, '');
+
+const SAMPLES = {
+  phishing: `From: security@paypa1-alerts.ru
+To: you@example.com
+Subject: URGENT: Your PayPal account has been limited!
+Date: Mon, 1 Apr 2024 09:15:00 +0000
+
+Dear PayPal Customer,
+
+We have detected unusual activity on your account. Your account access has been LIMITED.
+
+To restore your account you must verify your identity within 24 HOURS or your account will be permanently suspended.
+
+Click here to verify: http://paypa1-secure-login.ru/verify?id=29381
+
+You will need to provide:
+- Full name
+- Credit card number
+- Social security number
+- Account password
+
+Failure to verify will result in permanent account closure.
+
+PayPal Security Team`,
+
+  suspicious: `From: deals@newsletter-wins99.net
+To: you@example.com
+Subject: Congratulations! You've been selected for a $500 gift card
+Date: Mon, 1 Apr 2024 11:00:00 +0000
+
+Hi there!
+
+Great news — you have been SELECTED as one of our lucky winners this month!
+
+Claim your $500 Amazon gift card now by clicking the link below. This offer expires in 2 hours.
+
+Claim now: http://gift-claims.net/claim?code=WIN500
+
+No purchase necessary. Just fill out a quick survey and your gift card will be emailed instantly.
+
+Best,
+The Rewards Team`,
+
+  safe: `From: alice.chen@company.com
+To: you@example.com
+Subject: Q3 report review — can we sync this week?
+Date: Mon, 1 Apr 2024 10:30:00 +0000
+
+Hi,
+
+Hope you're doing well. I've been going through the Q3 numbers and had a few questions before we present to the board on Friday.
+
+Would you be free for a 30-minute sync on Thursday afternoon? I'm flexible between 2-5pm. I'll have the slides ready by Wednesday so you can take a look beforehand.
+
+Let me know what works for you.
+
+Thanks,
+Alice`,
+
+  github: `From: noreply@github.com
+To: you@example.com
+Subject: [your-org/your-repo] Pull request merged: Fix auth middleware timeout (#482)
+Date: Mon, 1 Apr 2024 12:00:00 +0000
+
+Pull request #482 has been merged into main.
+
+Title: Fix auth middleware timeout
+Merged by: jsmith
+Branch: fix/auth-timeout → main
+
+All 12 checks passed.
+
+Changes:
+- Increased default timeout from 5s to 30s
+- Added retry logic for flaky connections
+- Updated tests
+
+View the pull request: https://github.com/your-org/your-repo/pull/482
+
+---
+You are receiving this because you are subscribed to this thread.
+Reply to this email directly or view it on GitHub.`,
+};
+
+let allEmails = [];
+let currentFilter = 'all';
+let selectedEmail = null;
+
+function showView(view) {
+  document.getElementById('view-paste').style.display = view === 'paste' ? 'block' : 'none';
+  document.getElementById('view-inbox').style.display = view === 'inbox' ? 'flex' : 'none';
+  document.getElementById('nav-paste').classList.toggle('active', view === 'paste');
+  document.getElementById('nav-inbox').classList.toggle('active', view === 'inbox');
+  document.getElementById('nav-phishing').classList.remove('active');
+  document.getElementById('nav-suspicious').classList.remove('active');
+  if (view === 'inbox') { currentFilter = 'all'; loadEmails(); }
+}
+
+function filterView(filter) {
+  currentFilter = filter;
+  showView('inbox');
+  document.getElementById('nav-inbox').classList.remove('active');
+  document.getElementById('nav-phishing').classList.toggle('active', filter === 'phishing');
+  document.getElementById('nav-suspicious').classList.toggle('active', filter === 'suspicious');
+  document.getElementById('inbox-title').textContent = filter === 'phishing' ? 'Phishing emails' : 'Suspicious emails';
+  renderList();
+}
+
+function loadSample(key) {
+  document.getElementById('email-input').value = SAMPLES[key];
+  updateCharCount();
+}
+
+function clearInput() {
+  document.getElementById('email-input').value = '';
+  updateCharCount();
+}
+
+function updateCharCount() {
+  const len = document.getElementById('email-input').value.length;
+  document.getElementById('char-count').textContent = len.toLocaleString() + ' characters';
+}
+
+document.getElementById('email-input').addEventListener('input', updateCharCount);
+
+async function analyzeEmail() {
+  const raw = document.getElementById('email-input').value.trim();
+  if (!raw) { showError('Please paste an email first.'); return; }
+
+  const btn = document.getElementById('analyze-btn');
+  btn.disabled = true;
+  document.getElementById('analyzing-state').style.display = 'block';
+  document.getElementById('error-msg').style.display = 'none';
+
+  try {
+    const res = await fetch(`${WORKER_URL}/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw }),
+    });
+    if (!res.ok) throw new Error('Worker error');
+    const email = await res.json();
+    allEmails.unshift(email);
+    updateStats();
+    updateBadges();
+    showView('inbox');
+    setTimeout(() => selectEmail(email), 100);
+  } catch (e) {
+    showError('Could not reach the worker. Make sure it is running on ' + WORKER_URL);
+  } finally {
+    btn.disabled = false;
+    document.getElementById('analyzing-state').style.display = 'none';
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+async function loadEmails() {
+  try {
+    const res = await fetch(`${WORKER_URL}/emails`);
+    allEmails = await res.json();
+    updateStats();
+    updateBadges();
+    renderList();
+  } catch {
+    renderList();
+  }
+}
+
+function renderList() {
+  const list = document.getElementById('email-list');
+  let emails = allEmails;
+  if (currentFilter === 'phishing') emails = allEmails.filter(e => e.verdict === 'phishing');
+  if (currentFilter === 'suspicious') emails = allEmails.filter(e => e.verdict === 'suspicious');
+
+  document.getElementById('inbox-title').textContent =
+    currentFilter === 'phishing' ? 'Phishing emails' :
+    currentFilter === 'suspicious' ? 'Suspicious emails' :
+    `All emails (${emails.length})`;
+
+  if (!emails.length) {
+    list.innerHTML = `<div class="empty-list">No emails here yet.<br>${currentFilter === 'all' ? 'Analyze an email to get started.' : 'None detected.'}</div>`;
+    return;
+  }
+
+  list.innerHTML = emails.map(e => `
+    <div class="email-item ${selectedEmail?.id === e.id ? 'selected' : ''}" onclick="selectEmail(${JSON.stringify(e).replace(/"/g, '&quot;')})">
+      <div class="email-item-top">
+        <span class="email-sender">${esc(e.sender || 'Unknown')}</span>
+        <span class="email-time">${timeAgo(e.timestamp)}</span>
+      </div>
+      <div class="email-subject">${esc(e.subject || 'No subject')}</div>
+      <span class="verdict-pill ${verdictClass(e.verdict)}">
+        <span class="dot ${dotClass(e.verdict)}"></span>
+        ${e.verdict === 'phishing' ? 'Phishing detected' : e.verdict === 'suspicious' ? 'Suspicious' : 'Safe'}
+      </span>
+    </div>
+  `).join('');
+}
+
+function selectEmail(email) {
+  selectedEmail = email;
+  renderList();
+  renderDetail(email);
+}
+
+function renderDetail(e) {
+  const panel = document.getElementById('detail-panel');
+  const bannerClass = e.verdict === 'phishing' ? 'banner-phishing' : e.verdict === 'suspicious' ? 'banner-suspicious' : 'banner-safe';
+  const bannerMsg = e.verdict === 'phishing'
+    ? 'Phishing detected — this email is dangerous. Do not click any links or provide information.'
+    : e.verdict === 'suspicious'
+    ? 'This email looks suspicious. Review carefully before taking any action.'
+    : 'This email appears safe based on our analysis.';
+
+  const confColor = e.verdict === 'phishing' ? '#e24b4a' : e.verdict === 'suspicious' ? '#ef9f27' : '#639922';
+
+  panel.innerHTML = `
+    <div class="detail-header">
+      <div>
+        <div class="detail-sender">${esc(e.sender || 'Unknown sender')}</div>
+        <div class="detail-subject">${esc(e.subject || 'No subject')}</div>
+      </div>
+      <span class="verdict-pill ${verdictClass(e.verdict)}">
+        <span class="dot ${dotClass(e.verdict)}"></span>
+        ${e.verdict === 'phishing' ? 'Phishing' : e.verdict === 'suspicious' ? 'Suspicious' : 'Safe'}
+      </span>
+    </div>
+    <div class="detail-body">
+      <div class="verdict-banner ${bannerClass}">${bannerMsg}</div>
+
+      <div class="ai-card">
+        <div class="ai-card-label">AI summary</div>
+        <div class="ai-card-text">${esc(e.summary || 'No summary available.')}</div>
+      </div>
+
+      <div class="ai-card">
+        <div class="ai-card-label">Phishing analysis</div>
+        <div style="margin-bottom:6px;font-size:12px;color:var(--muted)">Confidence: ${e.confidence || 0}%</div>
+        <div class="confidence-bar"><div class="confidence-fill" style="width:${e.confidence||0}%;background:${confColor}"></div></div>
+        <div style="margin-top:10px">${(e.threats||[]).map(t => `
+          <div class="threat-item">
+            <span class="dot ${t.ok ? 'dot-green' : 'dot-red'}" style="margin-top:4px;flex-shrink:0"></span>
+            <span>${esc(t.text)}</span>
+          </div>`).join('')}
+        </div>
+        ${e.reasoning ? `<div style="margin-top:10px;font-size:12px;color:var(--muted);font-style:italic">${esc(e.reasoning)}</div>` : ''}
+      </div>
+
+      ${e.suggestedReply ? `
+      <div class="ai-card">
+        <div class="ai-card-label">Suggested reply</div>
+        <div class="ai-card-text">${esc(e.suggestedReply)}</div>
+      </div>` : ''}
+    </div>
+
+    <div class="chat-section">
+      <div class="chat-header">Ask AI about this email</div>
+      <div class="chat-messages" id="chat-msgs">
+        <div class="chat-msg msg-ai">Ask me anything about this email — links, sender, what to do next...</div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-in" placeholder="Is this link safe? Should I reply?..." onkeydown="if(event.key==='Enter')sendChat()"/>
+        <button onclick="sendChat()">Ask</button>
+      </div>
+    </div>
+  `;
+}
+
+async function sendChat() {
+  const inp = document.getElementById('chat-in');
+  const val = inp.value.trim();
+  if (!val || !selectedEmail) return;
+  const msgs = document.getElementById('chat-msgs');
+  msgs.innerHTML += `<div class="chat-msg msg-user">${esc(val)}</div>`;
+  inp.value = '';
+  msgs.scrollTop = msgs.scrollHeight;
+
+  const thinking = document.createElement('div');
+  thinking.className = 'chat-msg msg-ai';
+  thinking.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:1.5px"></div>';
+  msgs.appendChild(thinking);
+  msgs.scrollTop = msgs.scrollHeight;
+
+  try {
+    const res = await fetch(`${WORKER_URL}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emailId: selectedEmail.id, question: val, emailContent: selectedEmail.raw }),
+    });
+    const data = await res.json();
+    thinking.textContent = data.answer;
+  } catch {
+    thinking.textContent = 'Could not reach the worker.';
+  }
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function updateStats() {
+  const phishing = allEmails.filter(e => e.verdict === 'phishing').length;
+  const suspicious = allEmails.filter(e => e.verdict === 'suspicious').length;
+  const safe = allEmails.filter(e => e.verdict === 'safe').length;
+  document.getElementById('stat-total').textContent = allEmails.length;
+  document.getElementById('stat-threats').textContent = phishing + suspicious;
+  document.getElementById('stat-safe').textContent = safe;
+}
+
+function updateBadges() {
+  const phishing = allEmails.filter(e => e.verdict === 'phishing').length;
+  const suspicious = allEmails.filter(e => e.verdict === 'suspicious').length;
+  document.getElementById('badge-total').textContent = allEmails.length;
+  document.getElementById('badge-phishing').textContent = phishing;
+  document.getElementById('badge-suspicious').textContent = suspicious;
+}
+
+function verdictClass(v) { return v === 'phishing' ? 'v-phishing' : v === 'suspicious' ? 'v-suspicious' : 'v-safe'; }
+function dotClass(v) { return v === 'phishing' ? 'dot-red' : v === 'suspicious' ? 'dot-amber' : 'dot-green'; }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function timeAgo(ts) {
+  if (!ts) return '';
+  const diff = Math.floor((Date.now() - new Date(ts)) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+  return Math.floor(diff/86400) + 'd ago';
+}
+</script>
+</body>
+</html>
