@@ -28,6 +28,11 @@ export class EmailStore implements DurableObject {
       return new Response(JSON.stringify({ success: true }));
     }
 
+    if (url.pathname === '/delete-all' && request.method === 'DELETE') {
+      await this.state.storage.put('emails', []);
+      return new Response(JSON.stringify({ success: true }));
+    }
+
     return new Response('Not found', { status: 404 });
   }
 }

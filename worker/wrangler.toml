@@ -1,0 +1,14 @@
+name = "cf-ai-email-shield"
+main = "src/index.ts"
+compatibility_date = "2024-01-01"
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "EMAIL_STORE"
+class_name = "EmailStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["EmailStore"]
